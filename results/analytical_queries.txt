@@ -82,12 +82,12 @@ GROUP BY
 ORDER BY temperature_mae DESC;
  location_name |  station_name   | temperature_mae | number_of_comparisons 
 ---------------+-----------------+-----------------+-----------------------
- J├Ąhvi         | J├Ąhvi           |            1.19 |                    64
- T├╝ri          | T├╝ri            |            1.17 |                    64
+ Jõhvi         | Jõhvi           |            1.19 |                    64
+ Türi          | Türi            |            1.17 |                    64
  Kuressaare    | Kuressaare linn |            1.16 |                    64
- Tartu         | Tartu-T├Ąravere  |            1.05 |                    64
+ Tartu         | Tartu-Tõravere  |            1.05 |                    64
  Harku         | Tallinn-Harku   |            1.00 |                    64
- P├żrnu         | P├żrnu           |            0.93 |                    64
+ Pärnu         | Pärnu           |            0.93 |                    64
 (6 rows)
 
 
