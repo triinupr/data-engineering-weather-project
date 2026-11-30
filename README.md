@@ -1,8 +1,34 @@
 # Weather Forecast Accuracy – Data Engineering Project
 
-This University of Tartu group project compares Estonian weather forecasts with observations. Team: Gailin Savi, Eliise Ševtšenko, Karoliine Inselberg and Triinu Prants.
+This University of Tartu group project compares Estonian weather forecasts with observations. Team: Gailin Savi, Eliise Saskia Ševtšenko, Karoliine Inselberg and Triinu Prants.
 
 The implementation uses Python, Airflow 2.10.5, PostgreSQL 16 and dbt Core 1.10.15 with dbt-postgres 1.9.1. dbt runs in an isolated Python environment inside Airflow, following the CLI orchestration approach in course practical `04_dbt`.
+
+## Business objective and questions
+
+The objective of this project is to evaluate the accuracy of weather forecasts in Estonia by comparing forecasted weather conditions with corresponding observations.
+
+The results may be useful for the Estonian Environment Agency, weather forecasting services and organisations whose activities depend on reliable weather forecasts, such as those in transportation, agriculture, energy and event planning.
+
+The analysis is based on three KPIs:
+
+- Temperature mean absolute error (MAE)
+- Precipitation occurrence accuracy
+- Weather phenomenon accuracy
+
+### Business questions
+
+1. How accurately do weather forecasts predict the observed temperature?
+2. Does forecast accuracy differ between daytime and nighttime forecasts?
+3. Which weather stations or geographical areas have the highest and lowest temperature forecast errors?
+4. Does temperature forecast accuracy vary by month or season?
+5. Under which weather conditions are temperature forecasts least accurate?
+6. Are forecast errors systematically biased, for example, are temperatures more often predicted too high or too low?
+7. How accurately do weather forecasts predict the occurrence of precipitation?
+8. How accurately do weather forecasts predict observed weather phenomena?
+
+Questions 7 and 8 were added based on the feedback received for Project 1, as the original analytical queries only addressed temperature forecast accuracy.
+
 
 ## Sources and layers
 
@@ -173,6 +199,26 @@ The combined observations are materialised in Silver once per refresh. Their UTC
 
 Day is assumed to be 06:00–18:00 and Night the preceding 18:00–06:00, in Estonian local time. These are project assumptions, not verified official forecast-period definitions. The historical source supplies hourly temperature samples, matching the live sample approach; it does not add within-hour maximum/minimum metrics. Only periods with all expected hourly samples are eligible for each metric. Hourly temperature samples still do not capture extrema occurring between samples; this limitation should accompany the reported results.
 
+### Location–station mapping
+
+Forecasts are provided for specific locations, whereas observations are recorded at weather stations. To compare the two datasets, we use a fixed mapping between forecast locations and observation stations.
+
+The mapping is defined in the dbt model [`int_observations.sql`](dbt/weather_transformations/models/intermediate/int_observations.sql). Of the six selected observation stations, three have names that differ from the corresponding forecast location names. For these stations, we use a `CASE` expression to assign the correct forecast location name so that the forecast and observation data can be joined. For the remaining three stations, the names already match and no changes are needed.
+
+The following six location–station pairs are used in the analytical model:
+
+| Forecast location | Observation station |
+|---|---|
+| Harku | Tallinn-Harku |
+| Jõhvi | Jõhvi |
+| Kuressaare | Kuressaare linn |
+| Pärnu | Pärnu |
+| Tartu | Tartu-Tõravere |
+| Türi | Türi |
+
+Forecast records without an associated station or sufficient observation data are retained in the fact table but excluded from the relevant KPI calculations.
+
+
 ### Manual dbt commands
 
 Airflow normally runs the complete build. For diagnosis, use the separate tools service:
@@ -198,6 +244,113 @@ bash scripts/export_schema.sh
 ```
 
 The correctly named profile is `dbt/profiles.yml`. The original `dbt/profiles` is retained unchanged for reference and is not read by dbt.
+
+## Analytical queries and results
+
+The analytical queries answer the business questions defined in Project 1. Two additional questions were included based on the feedback received, so that all three KPIs are covered.
+
+For the analysis, we use all eligible forecast snapshots instead of only the latest forecast for each period. Each KPI is calculated using its corresponding eligibility flag.
+
+- [Analytical SQL queries](sql/analytical_queries.sql)
+- [Full query results](results/analytical_queries.txt)
+
+The results are based on the XML data collected until 12 November 2026 and historical temperature observations for October 2026.
+
+### Running the analytical queries
+
+To reproduce the results below, restore the supplied XML backup and run the historical data pipeline for October 2026. Keep the recurring collection DAGs paused so that new data does not affect the results. After successfully refreshing the warehouse, run the analytical queries from the repository root.
+
+For Bash:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -a -U airflow -d airflow \
+  < sql/analytical_queries.sql > results/analytical_queries.txt
+```
+
+For Windows PowerShell:
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+
+Get-Content .\sql\analytical_queries.sql -Raw -Encoding UTF8 |
+    docker compose exec -T -e PGCLIENTENCODING=UTF8 postgres psql -v ON_ERROR_STOP=1 -a -U airflow -d airflow |
+    Out-File .\results\analytical_queries.txt -Encoding utf8
+```
+
+### Q0. Dataset overview and KPI eligibility
+
+The fact table contains 528 records in total. Of these, 384 can be used to evaluate temperature forecast accuracy, 317 to evaluate precipitation forecast accuracy and 316 to evaluate weather phenomenon forecast accuracy. The number of comparisons differs because not all records meet the eligibility requirements for each KPI.
+
+### Q1. Overall temperature forecast accuracy
+
+Based on 384 comparisons, the mean absolute error (MAE) is 1.08 °C. In other words, the forecasted temperature differs from the observed temperature by an average of 1.08 °C, regardless of the direction of the error.
+
+### Q2. Daytime and nighttime forecast accuracy
+
+The results show that daytime temperature forecasts are more accurate than nighttime forecasts. The MAE is 0.82 °C during the day and 1.35 °C at night. Both results are based on 192 comparisons.
+
+### Q3. Temperature forecast accuracy by location and station
+
+| Forecast location | Observation station | Temperature MAE (°C) | Comparisons |
+|---|---|---:|---:|
+| Jõhvi | Jõhvi | 1.19 | 64 |
+| Türi | Türi | 1.17 | 64 |
+| Kuressaare | Kuressaare linn | 1.16 | 64 |
+| Tartu | Tartu-Tõravere | 1.05 | 64 |
+| Harku | Tallinn-Harku | 1.00 | 64 |
+| Pärnu | Pärnu | 0.93 | 64 |
+
+Of the six locations, temperature forecasts are most accurate in Pärnu and least accurate in Jõhvi. However, the difference between the highest and lowest MAE is only 0.26 °C.
+
+There are also three Kuressaare records without an associated station. These records are kept in the fact table but are not included in the accuracy calculations.
+
+### Q4. Monthly and seasonal temperature forecast accuracy
+
+Temperature forecasts were slightly more accurate in November (MAE of 1.00 °C) than in October (MAE of 1.12 °C). However, it should be taken into account that we have considerably more comparisons for October (276) than for November (108).
+
+Since we currently only have forecast data for October and November, we can compare these two months but cannot yet evaluate differences between seasons.
+
+### Q5. Temperature forecast accuracy by weather condition
+
+| Observed weather condition | Temperature MAE (°C) | Comparisons |
+|---|---:|---:|
+| Fog or mist | 1.98 | 4 |
+| Clear | 1.19 | 71 |
+| Rain | 1.02 | 41 |
+| Cloudy | 1.01 | 200 |
+
+Temperature forecasts are least accurate when fog or mist is observed. However, there are only four comparisons for this weather condition, so it is difficult to draw broader conclusions from this result.
+
+The lowest MAE is observed under cloudy conditions, followed closely by rain. In total, 316 comparisons were used for this analysis, as we only include records eligible for both temperature and weather phenomenon analysis.
+
+### Q6. Temperature forecast bias
+
+The results show that temperatures are more often underestimated (63.28%) than overestimated (31.51%). In 5.21% of the comparisons, the forecasted temperature exactly matches the observed temperature.
+
+The mean signed error is −0.40 °C, which means that temperatures are, on average, forecasted 0.40 °C lower than they actually are. Based on our data, there appears to be a tendency to underestimate temperatures.
+
+### Q7. Precipitation forecast accuracy
+
+Out of 317 comparisons, the presence or absence of precipitation was correctly forecasted in 259 cases, giving an accuracy of 81.70%.
+
+It is important to note that we evaluate whether precipitation occurs, not how accurately the amount of precipitation is predicted.
+
+### Q8. Weather phenomenon forecast accuracy
+
+Out of 316 comparisons, the forecasted and observed weather phenomenon categories matched in 186 cases, giving an accuracy of 58.86%.
+
+The accuracy is lower than for precipitation. However, when evaluating precipitation occurrence, there are only two possible outcomes, whereas weather phenomena are divided into several categories.
+
+### KPI summary
+
+| KPI | Result | Eligible comparisons |
+|---|---:|---:|
+| Temperature MAE | 1.08 °C | 384 |
+| Precipitation occurrence accuracy | 81.70% | 317 |
+| Weather phenomenon accuracy | 58.86% | 316 |
+
+
 
 ## Configuration
 
