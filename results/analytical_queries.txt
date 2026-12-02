@@ -1,14 +1,9 @@
-﻿-- Weather Forecast Accuracy
+-- Weather Forecast Accuracy
 -- Project 2: Analytical queries
-
 -- These queries answer the business questions defined in Project 1 and address the feedback received.
-
 -- All eligible forecast snapshots are included in the analysis, rather than selecting only the latest snapshot for each period.
 -- Each KPI is calculated using its corresponding eligibility flag.
-
-
 -- Q0. Dataset overview and KPI eligibility
-
 SELECT
     COUNT(*) AS total_forecast_rows,
     COUNT(*) FILTER (
@@ -26,10 +21,7 @@ FROM public_gold.fact_forecast_accuracy;
                  528 |                       384 |                         317 |                      316
 (1 row)
 
-
-
 -- Q1. How accurately do weather forecasts predict the observed temperature?
-
 SELECT
     ROUND(AVG(absolute_error)::numeric, 2) AS temperature_mae,
     COUNT(*) AS number_of_comparisons
@@ -40,10 +32,7 @@ WHERE is_temperature_eligible = TRUE;
             1.08 |                   384
 (1 row)
 
-
-
 -- Q2. Does forecast accuracy differ between daytime and nighttime forecasts?
-
 SELECT
     p.period_name,
     ROUND(AVG(f.absolute_error)::numeric, 2) AS temperature_mae,
@@ -60,11 +49,8 @@ ORDER BY temperature_mae;
  Night       |            1.35 |                   192
 (2 rows)
 
-
 -- Q3. Which weather stations or geographical areas have the highest and lowest temperature forecast errors?
-
 -- Forecasts without a matching station or sufficient observation data are retained in the fact table but excluded from the analysis.
-
 SELECT
     l.location_name,
     s.station_name,
@@ -90,12 +76,8 @@ ORDER BY temperature_mae DESC;
  Pärnu         | Pärnu           |            0.93 |                    64
 (6 rows)
 
-
-
 -- Q4. Does temperature forecast accuracy vary by month or season?
-
 -- Results are grouped by year and month to avoid combining the same months from different years.
-
 SELECT
     d.year,
     d.month,
@@ -119,11 +101,8 @@ ORDER BY
  2026 |    11 | Autumn |            1.00 |                   108
 (2 rows)
 
-
-
 -- Q5. Under which weather conditions are temperature forecasts least accurate?
 -- Only comparisons eligible for both temperature and weather phenomenon analysis are included.
-
 SELECT
     wp.category AS observed_weather_condition,
     ROUND(AVG(f.absolute_error)::numeric, 2) AS temperature_mae,
@@ -143,13 +122,8 @@ ORDER BY temperature_mae DESC;
  Cloudy                     |            1.01 |                   200
 (4 rows)
 
-
-
-
 -- Q6. Are forecast errors systematically biased, for example, are temperatures more often predicted too high or too low?
-
 -- Positive errors indicate overprediction, while negative errors indicate underprediction. 
-
 SELECT
     CASE
         WHEN temperature_error > 0 THEN 'Overprediction'
@@ -172,8 +146,6 @@ ORDER BY number_of_comparisons DESC;
  Exact prediction |                    20 |                      5.21 |                 0.00
 (3 rows)
 
-
-
 -- Q6b. Overall temperature forecast bias
 SELECT
     ROUND(AVG(temperature_error)::numeric, 2) AS mean_error,
@@ -185,13 +157,9 @@ WHERE is_temperature_eligible = TRUE;
       -0.40 |                   384
 (1 row)
 
-
-
 -- Q7. How accurately do weather forecasts predict the occurrence of precipitation?
-
 -- Precipitation accuracy was defined as a KPI in Project 1, but no corresponding business question or SQL query was included.
 -- This query was added based on the feedback received.
-
 SELECT
     COUNT(*) AS number_of_comparisons,
     COUNT(*) FILTER (
@@ -212,14 +180,8 @@ WHERE is_precipitation_eligible = TRUE;
                    317 |                 259 |                    58 |                      81.70
 (1 row)
 
-
-
-
-
 -- Q8. How accurately do weather forecasts predict observed weather phenomena?
-
 -- Weather phenomenon accuracy was defined as a KPI in Project 1, but no corresponding business question or SQL query was included.
-
 SELECT
     COUNT(*) AS number_of_comparisons,
     COUNT(*) FILTER (

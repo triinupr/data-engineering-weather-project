@@ -23,7 +23,7 @@
  observation_source | selected_station_hours |  first_local_hour   |   last_local_hour   
 --------------------+------------------------+---------------------+---------------------
  historical_json    |                  18600 | 2026-10-01 03:00:00 | 2026-11-01 01:00:00
- live_xml           |                 128897 | 2026-10-03 12:00:00 | 2026-11-21 14:00:00
+ live_xml           |                 128593 | 2026-10-03 12:00:00 | 2026-11-12 09:00:00
 (2 rows)
 
  matched_forecast_rows | temperature_mae_celsius 

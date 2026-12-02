@@ -1,5 +1,6 @@
 data/raw/
 data/raw/historical_observations/
+data/reproduction/
 airflow-logs/
 postgres-data/
 .DS_Store

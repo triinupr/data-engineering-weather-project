@@ -10,11 +10,15 @@ The objective of this project is to evaluate the accuracy of weather forecasts i
 
 The results may be useful for the Estonian Environment Agency, weather forecasting services and organisations whose activities depend on reliable weather forecasts, such as those in transportation, agriculture, energy and event planning.
 
-The analysis is based on three KPIs:
+### KPI definitions
 
-- Temperature mean absolute error (MAE)
-- Precipitation occurrence accuracy
-- Weather phenomenon accuracy
+| KPI | Explicit formula and comparison | Eligible population |
+|---|---|---|
+| Temperature MAE (°C) | `SUM(ABS(forecast_temperature - observed_temperature)) / N_temperature`. Observed temperature is the maximum hourly sample for Day or minimum for Night. | Rows with `is_temperature_eligible = true`. |
+| Precipitation occurrence accuracy (%) | `100.0 * COUNT(precipitation_match = true) / N_precipitation`, where `precipitation_match` means `forecast_has_precipitation = observed_has_precipitation`. Forecast occurrence comes from the phenomenon category; observed occurrence means the period sum exceeds 0 mm. | Rows with `is_precipitation_eligible = true`. |
+| Weather phenomenon accuracy (%) | `100.0 * COUNT(phenomenon_match = true) / N_phenomenon`, where `phenomenon_match` means the forecast category equals the most frequent recognised observed category for the period. Categories, rather than exact descriptions, are compared. | Rows with `is_phenomenon_eligible = true`. |
+
+Each `N` is the number of rows eligible for that KPI. In the formulas, `COUNT(condition = true)` means count only matching rows, implemented in SQL with `COUNT(*) FILTER (WHERE condition)`. A KPI is null when its eligible population is empty. Eligibility requires a prospective forecast, a completed period, a mapped station and complete hourly coverage for the relevant metric; unknown measurements are excluded rather than counted as correct predictions.
 
 ### Business questions
 
@@ -79,23 +83,52 @@ These credentials are for the local course setup. In pgAdmin, register PostgreSQ
 
 New recurring DAGs start paused, so saved data can be loaded and tested before enabling collection. The two manual DAGs start unpaused and have no automatic schedule, so explicit triggers can run immediately. Existing DAG pause state is stored in Airflow and is retained during upgrades.
 
-## Restore the supplied raw backup
+## Reproduce the submitted results from a fresh clone
 
-The supplied `../data/raw/` directory contains the XML backup through 12 November 2026. Copy it into this repository before replaying:
+Download the [frozen XML and JSON input archive](https://drive.google.com/file/d/1PMQUPXyfPSRfnXqxsYyxYKBwGXJ-2bS2/view) from the group's existing raw-data folder. It contains the original 44 forecast XML files and 961 observation XML files through 12 November 2026, plus the exact two October 2026 historical JSON pages (19,200 metric records). No API calls are needed for this replay. The original [XML-only backup](https://drive.google.com/file/d/1FQG3igjCP81006xLxoBE1LJHsqIubI7n/view) remains available separately.
 
-```bash
-rsync -av ../data/raw/ data/raw/
-```
-
-Keep the original backup. The supplied folder has 44 forecast XML files and 961 observation XML files; it does not contain historical JSON. Historical data must be downloaded separately for extra-credit evidence.
-
-Trigger `weather_rebuild_from_raw` from the Airflow UI, or test it directly:
+Save the combined archive as `data/reproduction/weather-inputs-2026-11-12-with-october-json.tar.gz`. From the fresh repository root, check its SHA-256 with `shasum -a 256` on macOS, or `sha256sum` on Linux:
 
 ```bash
-docker compose exec airflow-scheduler airflow dags test weather_rebuild_from_raw
+mkdir -p data/reproduction
+shasum -a 256 data/reproduction/weather-inputs-2026-11-12-with-october-json.tar.gz
 ```
 
-This loads Bronze, executes `dbt build` (snapshots, models and tests in dependency order), then generates dbt documentation. All three stages must succeed for the task to succeed.
+Expected SHA-256:
+
+```text
+9020794f374594b172238b20b1e9e7a559a19a0a359ca89382ddb2d5eabce69c
+```
+
+Extract into the new checkout, where the raw directories are empty:
+
+```bash
+tar -xzf data/reproduction/weather-inputs-2026-11-12-with-october-json.tar.gz
+```
+
+The archive creates `data/raw/forecasts/`, `data/raw/observations/` and `data/raw/historical_observations/2026_10/`. Run the Docker setup above, leave recurring DAGs paused, then verify every input file and replay:
+
+```bash
+docker compose exec -T airflow-scheduler python /app/src/verify_reproduction_inputs.py \
+  < results/reproduction_manifest.json
+docker compose exec -T airflow-scheduler airflow dags test weather_rebuild_from_raw
+```
+
+[results/reproduction_manifest.json](results/reproduction_manifest.json) records all 1,007 input-file hashes, the archive checksum and reference KPI values. Replay runs Bronze loading, dbt snapshots/models/tests, documentation generation and schema export. After success, run the analytical queries below. The reference population has 528 fact rows, including 384 temperature-, 317 precipitation- and 316 phenomenon-eligible comparisons. JSON contributes to 230 temperature comparisons with MAE 1.0969565217391304 °C.
+
+Use a new database volume for this exact reproduction. Overlaying the archive onto a directory or database that already contains additional collections does not remove those inputs. The working archive used during development also contains later observations/forecasts; it is not the frozen reference snapshot. Do not remove existing data to reproduce results: use a separate Compose project and data directory instead:
+
+```bash
+mkdir -p data/reproduction/frozen
+tar -xzf data/reproduction/weather-inputs-2026-11-12-with-october-json.tar.gz \
+  -C data/reproduction/frozen
+export COMPOSE_PROJECT_NAME=weather-verification
+export WEATHER_DATA_DIR=./data/reproduction/frozen/data
+export AIRFLOW_WEB_PORT=8082
+export PGADMIN_PORT=5052
+```
+
+Then use the setup and replay commands in the same terminal. This creates a separate project database and uses the frozen data, with Airflow at http://localhost:8082/. Keep its collection DAGs paused until reference results have been saved. Start with an unused project name if that verification project already contains other inputs.
 
 ## Airflow orchestration
 
@@ -156,7 +189,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U airflow -d airflow \
   < sql/extra_credit_b.sql > results/extra_credit_b.txt
 ```
 
-The fourth query must show a positive matched-forecast count to demonstrate JSON contributing to Gold. A successful build with zero historical files is useful for XML replay but does not substantiate the JSON extra-credit claim.
+The fourth query uses `is_temperature_eligible` and the fact's UTC period boundaries, so its count and MAE use the same eligible population. The fourth query must show a positive matched-forecast count to demonstrate JSON contributing to Gold. A successful build with zero historical files is useful for XML replay but does not substantiate the JSON extra-credit claim.
 
 ## dbt models and dependencies
 
@@ -164,7 +197,8 @@ The fourth query must show a positive matched-forecast count to demonstrate JSON
 flowchart TD
     BXML[Bronze XML] --> SF[stg_forecasts]
     BXML --> SO[stg_observations]
-    BXML --> SS[station_snapshot]
+    BXML --> SM[stg_station_metadata]
+    SM --> SS[station_snapshot]
     BJSON[Bronze JSONB] --> SH[stg_historical_observations]
     SO --> U[int_unified_observations]
     SH --> U
@@ -173,7 +207,8 @@ flowchart TD
     SF --> IF[int_latest_forecasts]
     SF --> D[Date, period and location dimensions]
     SS --> DS[dim_station]
-    BXML --> DP[dim_weather_phenomenon]
+    SF --> DP[dim_weather_phenomenon]
+    SO --> DP
     IF --> FACT[fact_forecast_accuracy]
     ID --> FACT
     D --> FACT
@@ -185,11 +220,9 @@ The fact grain remains one forecast snapshot × forecast date × Day/Night perio
 
 The fact includes temperature errors, precipitation occurrence indicators and `phenomenon_match`, plus separate observation counts and eligibility flags for all three KPIs. Forecast phenomena come from the individual forecast location. `retrieved_at` is PostgreSQL `TIMESTAMPTZ`, parsed explicitly as UTC; `dim_date.season` is `TEXT` with meteorological seasons. The fact grain is unchanged.
 
-| KPI | Definition | Eligible rows |
-|---|---|---|
-| Temperature MAE | Sum of `absolute_error` / number of eligible rows | `is_temperature_eligible = true` |
-| Precipitation occurrence accuracy | 100 × eligible rows with `precipitation_match = true` / all eligible rows | `is_precipitation_eligible = true` |
-| Phenomenon accuracy | 100 × eligible rows with `phenomenon_match = true` / all eligible rows | `is_phenomenon_eligible = true` |
+`stg_station_metadata` chooses each selected station's latest observation by its UTC timestamp, then file name, rather than the largest WMO code. Its `source()` dependency and the snapshot's `ref()` expose the complete lineage. The check snapshot records WMO-code changes detected at refresh time. Fact rows select the station version at the observation period's start, using the earliest known version as a baseline for older archived periods. This is processing-time change history; a fresh snapshot does not reconstruct every metadata change that may have occurred before the project began collecting snapshots.
+
+KPI formulas and comparison rules are defined in the business brief above.
 
 If there are no eligible rows, the KPI is undefined (null). Every eligible comparison requires a forecast collected before the period starts, a completed period, a mapped station and complete coverage for that metric. Expected coverage is the number of UTC hours between local period boundaries: normally 12, but 11 or 13 for daylight-saving transition nights. Unknown amounts/descriptions remain null and are excluded from that metric's denominator; a known incorrect prediction remains eligible and counts as a mismatch. Ineligible error and match fields are null.
 
@@ -235,9 +268,9 @@ Open http://localhost:8081/ for the dbt catalog and lineage graph. Avoid running
 
 ### Warehouse schema DDL
 
-`sql/warehouse_schema.sql` is a generated schema-only snapshot of the actual warehouse. It excludes Airflow metadata tables. dbt models remain the source for transformations; do not maintain a second handwritten Gold schema.
+`sql/warehouse_schema.sql` is a schema-only snapshot of the warehouse, regenerated with `pg_dump` 16.16 from PostgreSQL 16.15 and successfully restored into an empty PostgreSQL 16 database during final verification on 2 December 2026. It includes the station-metadata view and excludes Airflow metadata tables. dbt models remain the source for transformations; do not maintain a second handwritten Gold schema.
 
-A successful Airflow refresh writes the current export to `dbt/weather_transformations/target/warehouse_schema.sql`. To update the committed snapshot from a running warehouse:
+The Airflow image installs `postgresql-client-16`. The exporter requires a version 16 `pg_dump` and refuses a newer client. A successful Airflow refresh writes the current export to `dbt/weather_transformations/target/warehouse_schema.sql`. To update the committed snapshot from a running warehouse:
 
 ```bash
 bash scripts/export_schema.sh
@@ -254,11 +287,11 @@ For the analysis, we use all eligible forecast snapshots instead of only the lat
 - [Analytical SQL queries](sql/analytical_queries.sql)
 - [Full query results](results/analytical_queries.txt)
 
-The results are based on the XML data collected until 12 November 2026 and historical temperature observations for October 2026.
+Both saved analytical and extra-credit query outputs were regenerated from the frozen XML data collected until 12 November 2026 and historical temperature observations for October 2026. The extra-credit output contains 18,600 selected historical station-hours and 128,593 selected live XML station-hours; 230 eligible forecast comparisons use historical temperatures. Later live DAG checks are recorded separately and do not replace these frozen-reference outputs.
 
 ### Running the analytical queries
 
-To reproduce the results below, restore the supplied XML backup and run the historical data pipeline for October 2026. Keep the recurring collection DAGs paused so that new data does not affect the results. After successfully refreshing the warehouse, run the analytical queries from the repository root.
+To reproduce the results below, replay the combined frozen XML/JSON archive described above in a new project database. Keep the recurring collection DAGs paused so that new data does not affect the results. After successfully refreshing the warehouse, run the analytical queries from the repository root.
 
 For Bash:
 
@@ -356,6 +389,9 @@ The accuracy is lower than for precipitation. However, when evaluating precipita
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `WEATHER_DATA_DIR` | `./data` | Host data directory mounted into collection/Airflow containers |
+| `AIRFLOW_WEB_PORT`, `PGADMIN_PORT` | `8080`, `5051` | Host ports; can differ for an isolated verification project |
+| `PG_DUMP_BIN` | `/usr/lib/postgresql/16/bin/pg_dump` | Version-checked PostgreSQL 16 schema exporter inside Airflow |
 | `RAW_DATA_DIR` | `/app/data/raw` | Ingestion and Bronze input directory |
 | `POSTGRES_CONN_STR` | `postgresql://airflow:airflow@postgres:5432/airflow` | Bronze loader and warehouse lock |
 | `DBT_PROJECT_DIR` | `/app/dbt/weather_transformations` | Project invoked by Airflow |

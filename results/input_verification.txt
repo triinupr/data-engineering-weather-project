@@ -1,0 +1,1 @@
+Verified frozen input snapshot: 1007 XML/JSON files, all checksums match

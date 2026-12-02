@@ -24,29 +24,18 @@ ORDER BY observation_source;
 
 -- 4. Prove selected JSON temperatures participate in the existing Gold fact.
 -- EXISTS avoids multiplying facts when several hours share the period extreme.
--- int_observations retains the existing default dbt schema: public.
+-- Count exactly the temperature-eligible population used by the MAE.
 SELECT COUNT(*) AS matched_forecast_rows,
        AVG(f.absolute_error) AS temperature_mae_celsius
 FROM public_gold.fact_forecast_accuracy f
-JOIN public_gold.dim_date d ON d.date_key = f.date_key
-JOIN public_gold.dim_period p ON p.period_key = f.period_key
-JOIN public_gold.dim_forecast_location l ON l.location_key = f.location_key
 JOIN public_gold.dim_station s ON s.station_key = f.station_key
-WHERE f.collected_before_period
-  AND f.observed_temperature IS NOT NULL
+WHERE f.is_temperature_eligible
   AND EXISTS (
     SELECT 1
     FROM public_silver.int_unified_observations o
     WHERE o.observation_source = 'historical_json'
       AND o.station_name = s.station_name
       AND o.temperature = f.observed_temperature
-      AND (
-        (p.period_name = 'Day'
-         AND o.observation_datetime >= d.full_date + INTERVAL '6 hours'
-         AND o.observation_datetime < d.full_date + INTERVAL '18 hours')
-        OR
-        (p.period_name = 'Night'
-         AND o.observation_datetime >= d.full_date - INTERVAL '6 hours'
-         AND o.observation_datetime < d.full_date + INTERVAL '6 hours')
-      )
+      AND o.observation_timestamp_utc >= f.period_start_utc
+      AND o.observation_timestamp_utc < f.period_end_utc
   );

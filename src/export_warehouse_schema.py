@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +12,11 @@ from psycopg2.extensions import parse_dsn
 
 
 def schema_dump(connection_string):
+    dump_binary = os.environ.get("PG_DUMP_BIN", "/usr/lib/postgresql/16/bin/pg_dump")
+    version = subprocess.run([dump_binary, "--version"], check=True,
+                             capture_output=True, text=True).stdout.strip()
+    if not re.search(r"PostgreSQL\) 16(?:\.|\s|$)", version):
+        raise RuntimeError(f"Schema export requires pg_dump 16; found {version!r}")
     parameters = parse_dsn(connection_string)
     environment = os.environ.copy()
     for key, variable in {
@@ -19,7 +25,7 @@ def schema_dump(connection_string):
     }.items():
         if key in parameters:
             environment[variable] = parameters[key]
-    common = ["pg_dump", "--schema-only", "--no-owner", "--no-privileges"]
+    common = [dump_binary, "--schema-only", "--no-owner", "--no-privileges"]
     # The first dump includes schema definitions, raw tables/sequences, Silver,
     # Gold and snapshots. Public also contains Airflow tables, so only the three
     # named intermediate views are included in the second, dependency-ordered dump.

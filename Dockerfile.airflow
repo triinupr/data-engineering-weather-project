@@ -1,4 +1,10 @@
 FROM apache/airflow:2.10.5-python3.12
+USER root
+# Match the PostgreSQL 16 server when exporting a restorable schema.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client-16 && \
+    rm -rf /var/lib/apt/lists/*
+USER airflow
 COPY requirements.txt /requirements.txt
 # Retain the base Airflow version when installing project dependencies.
 RUN pip install --no-cache-dir "apache-airflow==2.10.5" -r /requirements.txt "psycopg2-binary==2.9.10"

@@ -4,13 +4,14 @@
 -- PostgreSQL database dump
 --
 
+\restrict 9xuBoLjcrCLv2d4rPN1aVrGADWC5mgca2mqFBrbVET9jgGaRfLEhma53SNasmeL
+
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
--- Dumped by pg_dump version 17.2 (Debian 17.2-1.pgdg120+1)
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg12+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -370,6 +371,44 @@ CREATE VIEW public_silver.stg_observations AS
 
 
 --
+-- Name: stg_station_metadata; Type: VIEW; Schema: public_silver; Owner: -
+--
+
+CREATE VIEW public_silver.stg_station_metadata AS
+ WITH files AS MATERIALIZED (
+         SELECT raw_observations.file_name,
+            to_timestamp(((((xpath('/observations/@timestamp'::text, raw_observations.raw_payload))[1])::text)::bigint)::double precision) AS observation_timestamp_utc,
+            xpath('/observations/station'::text, raw_observations.raw_payload) AS station_nodes
+           FROM bronze.raw_observations
+        ), stations AS (
+         SELECT files.file_name,
+            files.observation_timestamp_utc,
+            unnest(files.station_nodes) AS station
+           FROM files
+        ), extracted AS (
+         SELECT stations.file_name,
+            stations.observation_timestamp_utc,
+            ((xpath('/station/name/text()'::text, stations.station))[1])::text AS station_name,
+            (NULLIF(((xpath('/station/wmocode/text()'::text, stations.station))[1])::text, ''::text))::integer AS wmo_code
+           FROM stations
+        ), ranked AS (
+         SELECT extracted.file_name,
+            extracted.observation_timestamp_utc,
+            extracted.station_name,
+            extracted.wmo_code,
+            row_number() OVER (PARTITION BY extracted.station_name ORDER BY extracted.observation_timestamp_utc DESC NULLS LAST, extracted.file_name DESC, extracted.wmo_code DESC NULLS LAST) AS version_rank
+           FROM extracted
+          WHERE (extracted.station_name = ANY (ARRAY['Tallinn-Harku'::text, 'Jõhvi'::text, 'Tartu-Tõravere'::text, 'Pärnu'::text, 'Kuressaare linn'::text, 'Türi'::text]))
+        )
+ SELECT station_name,
+    wmo_code,
+    observation_timestamp_utc,
+    file_name AS source_file
+   FROM ranked
+  WHERE (version_rank = 1);
+
+
+--
 -- Name: station_snapshot; Type: TABLE; Schema: snapshots; Owner: -
 --
 
@@ -456,18 +495,21 @@ ALTER TABLE ONLY bronze.raw_observations
 -- PostgreSQL database dump complete
 --
 
+\unrestrict 9xuBoLjcrCLv2d4rPN1aVrGADWC5mgca2mqFBrbVET9jgGaRfLEhma53SNasmeL
+
 
 --
 -- PostgreSQL database dump
 --
 
+\restrict gOoJ3Ywdybhel2Iw7aiETfPC9LS5AwGv81ODq7eeKc4claE3s2nWVzBHPcsvSv0
+
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
--- Dumped by pg_dump version 17.2 (Debian 17.2-1.pgdg120+1)
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg12+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -674,4 +716,6 @@ CREATE VIEW public.int_latest_forecasts AS
 --
 -- PostgreSQL database dump complete
 --
+
+\unrestrict gOoJ3Ywdybhel2Iw7aiETfPC9LS5AwGv81ODq7eeKc4claE3s2nWVzBHPcsvSv0
 

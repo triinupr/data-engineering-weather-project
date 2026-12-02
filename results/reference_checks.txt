@@ -1,0 +1,2 @@
+DO
+NOTICE:  PASS: frozen-reference counts and all three KPIs match; JSON supports 230 comparisons

@@ -42,9 +42,9 @@ comparisons as (
     left join {{ ref('dim_station') }} s
         on o.station_name = s.station_name
         and (
-            (f.forecast_retrieved_at >= s.valid_from
-             and (f.forecast_retrieved_at < s.valid_to or s.valid_to is null))
-            or (f.forecast_retrieved_at < s.valid_from and s.valid_from = (
+            (f.period_start_utc >= s.valid_from
+             and (f.period_start_utc < s.valid_to or s.valid_to is null))
+            or (f.period_start_utc < s.valid_from and s.valid_from = (
                 select min(s2.valid_from) from {{ ref('dim_station') }} s2
                 where s2.station_name = s.station_name
             ))

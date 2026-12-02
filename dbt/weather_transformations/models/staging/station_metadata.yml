@@ -1,0 +1,16 @@
+version: 2
+models:
+- name: stg_station_metadata
+  description: Latest observed metadata for each selected station, ordered by observation timestamp, then file name. Supplies the station snapshot through explicit source/ref lineage.
+  columns:
+  - name: station_name
+    description: Station natural key, limited to the six mapped observation stations.
+    data_tests: [unique, not_null]
+  - name: wmo_code
+    description: WMO code in the latest observation; may be null or numerically lower than an older code.
+  - name: observation_timestamp_utc
+    description: UTC timestamp of the selected source observation.
+    data_tests: [not_null]
+  - name: source_file
+    description: Archived XML file used to select the latest metadata.
+    data_tests: [not_null]

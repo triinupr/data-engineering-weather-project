@@ -310,3 +310,70 @@ unit_tests:
       is_temperature_eligible: false
       is_precipitation_eligible: false
       is_phenomenon_eligible: false
+- name: station_metadata_uses_latest_lower_or_null_code
+  model: stg_station_metadata
+  given:
+  - input: source('bronze', 'raw_observations')
+    format: sql
+    fixture: station_metadata_changes
+  expect:
+    rows:
+    - station_name: Tallinn-Harku
+      wmo_code: 24000
+      source_file: b_tie.xml
+    - station_name: Türi
+      wmo_code: null
+      source_file: a_new.xml
+- name: fact_uses_station_version_at_observation_period_start
+  model: fact_forecast_accuracy
+  given:
+  - input: ref('int_latest_forecasts')
+    rows:
+    - forecast_date: '2024-01-01'
+      period: Day
+      location_name: Harku
+      forecast_temperature: 10
+      forecast_phenomenon: Light rain
+      file_name: forecasts_20231231T120000Z.xml
+      forecast_retrieved_at: '2023-12-31T12:00:00Z'
+  - input: ref('int_daily_observations')
+    format: sql
+    fixture: fact_periods
+  - input: ref('dim_date')
+    rows:
+    - date_key: 20240101
+      full_date: '2024-01-01'
+  - input: ref('dim_period')
+    rows:
+    - period_key: 1
+      period_name: Day
+  - input: ref('dim_forecast_location')
+    rows:
+    - location_key: 1
+      location_name: Harku
+  - input: ref('dim_station')
+    rows:
+    - station_key: 1
+      station_name: Tallinn-Harku
+      valid_from: '2023-01-01T00:00:00Z'
+      valid_to: '2024-01-01T00:00:00Z'
+    - station_key: 2
+      station_name: Tallinn-Harku
+      valid_from: '2024-01-01T00:00:00Z'
+      valid_to: null
+  - input: ref('dim_weather_phenomenon')
+    rows:
+    - phenomenon_key: 1
+      phenomenon_name: Light rain
+      category: Rain
+      has_precipitation: true
+    - phenomenon_key: 2
+      phenomenon_name: Overcast
+      category: Cloudy
+      has_precipitation: false
+  expect:
+    rows:
+    - date_key: 20240101
+      station_key: 2
+      temperature_error: -2
+      is_temperature_eligible: true
