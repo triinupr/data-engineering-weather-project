@@ -109,6 +109,22 @@ services:
       postgres:
         condition: service_healthy
 
+  dashboard:
+    build:
+      context: ./dashboard
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${DASHBOARD_DB_NAME:-airflow}
+      DB_USER: ${DASHBOARD_DB_USER:-airflow}
+      DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-airflow}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: [dashboard]
+
 
 volumes:
   postgres_data:

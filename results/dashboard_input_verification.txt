@@ -1,0 +1,2 @@
+9020794f374594b172238b20b1e9e7a559a19a0a359ca89382ddb2d5eabce69c  data/reproduction/weather-inputs-2026-11-12-with-october-json.tar.gz
+Verified frozen input snapshot: 1007 XML/JSON files, all checksums match

@@ -1,0 +1,49 @@
+PASS: dashboard joins preserve all 528 Gold fact rows
+Forecast dates: 2026-10-03 to 2026-11-11
+Latest forecast retrieved_at: 2026-11-11 11:00:03+00:00
+PASS: All dates / locations / periods - app and SQL totals, eligible counts and MAE are identical
+  location Harku          rows= 88 eligible= 64 MAE=1.00
+  location Jõhvi          rows= 88 eligible= 64 MAE=1.19
+  location Kuressaare     rows= 88 eligible= 64 MAE=1.16
+  location Pärnu          rows= 88 eligible= 64 MAE=0.93
+  location Tartu          rows= 88 eligible= 64 MAE=1.05
+  location Türi           rows= 88 eligible= 64 MAE=1.17
+  overall  All            rows=528 eligible=384 MAE=1.08
+  period   Day            rows=264 eligible=192 MAE=0.82
+  period   Night          rows=264 eligible=192 MAE=1.35
+PASS: Day only - app and SQL totals, eligible counts and MAE are identical
+  location Harku          rows= 44 eligible= 32 MAE=0.76
+  location Jõhvi          rows= 44 eligible= 32 MAE=0.96
+  location Kuressaare     rows= 44 eligible= 32 MAE=0.75
+  location Pärnu          rows= 44 eligible= 32 MAE=0.70
+  location Tartu          rows= 44 eligible= 32 MAE=0.84
+  location Türi           rows= 44 eligible= 32 MAE=0.88
+  overall  All            rows=264 eligible=192 MAE=0.82
+  period   Day            rows=264 eligible=192 MAE=0.82
+PASS: Pärnu only - app and SQL totals, eligible counts and MAE are identical
+  location Pärnu          rows= 88 eligible= 64 MAE=0.93
+  overall  All            rows= 88 eligible= 64 MAE=0.93
+  period   Day            rows= 44 eligible= 32 MAE=0.70
+  period   Night          rows= 44 eligible= 32 MAE=1.17
+PASS: First forecast date - app and SQL totals, eligible counts and MAE are identical
+  location Harku          rows=  6 eligible=  0 MAE=None
+  location Jõhvi          rows=  6 eligible=  0 MAE=None
+  location Kuressaare     rows=  6 eligible=  0 MAE=None
+  location Pärnu          rows=  6 eligible=  0 MAE=None
+  location Tartu          rows=  6 eligible=  0 MAE=None
+  location Türi           rows=  6 eligible=  0 MAE=None
+  overall  All            rows= 36 eligible=  0 MAE=None
+  period   Day            rows= 18 eligible=  0 MAE=None
+  period   Night          rows= 18 eligible=  0 MAE=None
+PASS: Day + Pärnu + first date - app and SQL totals, eligible counts and MAE are identical
+  location Pärnu          rows=  3 eligible=  0 MAE=None
+  overall  All            rows=  3 eligible=  0 MAE=None
+  period   Day            rows=  3 eligible=  0 MAE=None
+PASS: Empty location selection - app and SQL totals, eligible counts and MAE are identical
+  overall  All            rows=  0 eligible=  0 MAE=None
+PASS: Timeline, all locations / dates / periods - 372 latest eligible forecast/observation pairs match SQL
+PASS: Timeline, Pärnu only - 62 latest eligible forecast/observation pairs match SQL
+PASS: Timeline, Pärnu Day - 31 latest eligible forecast/observation pairs match SQL
+PASS: Timeline, first forecast date - 0 latest eligible forecast/observation pairs match SQL
+PASS: Timeline, empty location selection - 0 latest eligible forecast/observation pairs match SQL
+PASS: frozen Project 2 baseline and Day/Pärnu filters match saved reference values

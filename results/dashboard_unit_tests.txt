@@ -1,0 +1,14 @@
+test_day_filter_and_date_filter_intersect (test_dashboard_data.DashboardDataTests.test_day_filter_and_date_filter_intersect) ... ok
+test_empty_filter_selects_nothing (test_dashboard_data.DashboardDataTests.test_empty_filter_selects_nothing) ... ok
+test_filters_apply_to_both_charts_and_headline (test_dashboard_data.DashboardDataTests.test_filters_apply_to_both_charts_and_headline) ... ok
+test_mae_components_reconcile_numerator_and_denominator (test_dashboard_data.DashboardDataTests.test_mae_components_reconcile_numerator_and_denominator) ... ok
+test_mae_is_weighted_by_actual_comparisons (test_dashboard_data.DashboardDataTests.test_mae_is_weighted_by_actual_comparisons) ... ok
+test_missing_measurements_are_not_zero_errors (test_dashboard_data.DashboardDataTests.test_missing_measurements_are_not_zero_errors) ... ok
+test_rounding_matches_postgresql_numeric (test_dashboard_data.DashboardDataTests.test_rounding_matches_postgresql_numeric) ... ok
+test_timeline_latest_eligible_and_separate_periods (test_dashboard_data.DashboardDataTests.test_timeline_latest_eligible_and_separate_periods) ... ok
+test_zero_temperature_error_remains_eligible (test_dashboard_data.DashboardDataTests.test_zero_temperature_error_remains_eligible) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK
